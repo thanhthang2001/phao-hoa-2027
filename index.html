@@ -136,6 +136,7 @@
         background:linear-gradient(135deg,#ff5a3c,#ff2e63 55%,#c7245a); border-color:transparent; color:#fff;
         box-shadow:0 14px 34px rgba(255,46,99,.42);
       }
+      .btn[hidden]{display:none}
       .btn svg{width:18px;height:18px;flex:none}
       .btn[aria-pressed="true"]{background:rgba(255,207,92,.18); border-color:var(--gold); color:var(--gold)}
 
@@ -245,6 +246,36 @@
       .card .tag{font-size:11.5px; font-weight:800; letter-spacing:.16em; text-transform:uppercase}
       .card p{margin:10px 0 0; line-height:1.65; font-size:15.5px; color:#efeaff}
       .card .use{display:block; margin-top:14px; font-size:13px; font-weight:700; color:var(--gold)}
+
+      section.saved{max-width:1080px; margin:0 auto; padding:26px 20px 6px; position:relative}
+      .saved-head{display:flex; align-items:flex-end; justify-content:space-between; gap:14px; flex-wrap:wrap}
+      section.saved h2{font-size:clamp(26px,4.6vw,38px); font-weight:800; margin:0; text-wrap:balance}
+      section.saved h2 .count{color:var(--gold)}
+      section.saved .lead{color:var(--muted); margin:10px 0 0; max-width:620px; line-height:1.65}
+      .saved-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px; margin-top:24px}
+      .saved-empty{
+        grid-column:1/-1; text-align:center; padding:30px 22px; border-radius:20px;
+        border:1px dashed rgba(255,207,92,.4); background:rgba(13,18,48,.45);
+        color:var(--muted); line-height:1.65;
+      }
+      .saved-empty b{color:var(--gold)}
+      .saved-card{
+        padding:20px 22px; border-radius:20px; display:flex; flex-direction:column;
+        background:linear-gradient(180deg, rgba(24,20,64,.66), rgba(10,13,40,.66));
+        border:1px solid var(--line); backdrop-filter:blur(10px);
+      }
+      .saved-meta{display:flex; align-items:baseline; justify-content:space-between; gap:10px; flex-wrap:wrap}
+      .saved-for{font-size:12.5px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:var(--pink)}
+      .saved-time{font-size:12.5px; color:var(--faint); font-variant-numeric:tabular-nums; white-space:nowrap}
+      .saved-text{
+        margin:12px 0 0; font-family:"Playfair Display",serif; font-style:italic; font-weight:600;
+        font-size:18px; line-height:1.55; color:#fff3d6; flex:1;
+      }
+      .saved-actions{display:flex; gap:9px; flex-wrap:wrap; margin-top:16px}
+      .saved-actions .btn{padding:9px 15px; font-size:13.5px}
+      .btn.danger{border-color:rgba(255,77,94,.5); color:#ffb3ba}
+      .btn.danger:hover{border-color:var(--red); color:#ffd7db}
+      .btn.danger.armed{background:rgba(255,77,94,.22); border-color:var(--red); color:#fff}
       footer{position:relative; z-index:3; text-align:center; padding:0 20px 170px; color:var(--faint); font-size:13.5px; line-height:1.7}
 
       /* Widget */
@@ -287,7 +318,7 @@
         .wish-card{padding:22px 18px 18px}
         .music-card{padding:20px 18px 18px}
         .disc{width:48px;height:48px}
-        .grid{grid-template-columns:1fr}
+        .grid,.saved-grid{grid-template-columns:1fr}
       }
       @media (prefers-reduced-motion:reduce){
         .star,.pill .dot,.music-card.playing .disc{animation:none}
@@ -346,6 +377,10 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             Sao chép lời chúc
           </button>
+          <button class="btn" id="btn-save-wish" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+            Lưu lời chúc
+          </button>
           <button class="btn" id="btn-sound" type="button" aria-pressed="false">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
             <span id="sound-label">Bật tiếng pháo</span>
@@ -387,9 +422,20 @@
         <p class="hint">Chạm hoặc nhấp vào bất kỳ đâu trên bầu trời để bắn pháo hoa tại đó.</p>
       </div>
 
+      <section class="saved" id="saved-wishes" aria-label="Lời chúc đã lưu">
+        <div class="saved-head">
+          <div>
+            <h2>Lời chúc đã lưu <span class="count" id="saved-count"></span></h2>
+            <p class="lead">Bấm “Lưu lời chúc” ở phía trên để giữ lại lời chúc bạn thích. Danh sách này được lưu trên chính trình duyệt bạn đang dùng, nên đóng trang mở lại vẫn còn.</p>
+          </div>
+          <button class="btn small danger" id="btn-clear-saved" type="button" hidden>Xoá tất cả</button>
+        </div>
+        <div class="saved-grid" id="saved-grid"></div>
+      </section>
+
       <section class="wishes" id="wishes">
         <h2>Chọn một lời chúc để gửi đi</h2>
-        <p class="lead">Lọc theo chủ đề, chạm vào lời chúc bạn thích để đưa lên phía trên, rồi sao chép và gửi cho người thân, bạn bè.</p>
+        <p class="lead">Lọc theo chủ đề, chạm vào lời chúc bạn thích để đưa lên phía trên, rồi sao chép để gửi đi hoặc lưu lại dùng sau.</p>
         <div class="cats" id="cats" role="group" aria-label="Lọc lời chúc theo chủ đề"></div>
         <div class="grid" id="wish-grid"></div>
       </section>
@@ -515,6 +561,168 @@
           clearTimeout(toastTimer);
           toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 3200);
         }
+        function copyText(text, okMsg) {
+          function done() { toast(okMsg); }
+          function fallback() {
+            var ta = document.createElement("textarea");
+            ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+            document.body.appendChild(ta); ta.select();
+            try { document.execCommand("copy"); done(); }
+            catch (e) { toast("Không sao chép được — bạn hãy bôi đen lời chúc để chép tay nhé."); }
+            document.body.removeChild(ta);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, fallback);
+          } else fallback();
+        }
+
+        /* ---------- Saved wishes (localStorage on this browser/device) ----------
+           Key: "phao-hoa-2027-loi-chuc-da-luu". Works on GitHub Pages and when
+           the HTML file is opened directly; each origin keeps its own list. */
+        var SAVED_KEY = "phao-hoa-2027-loi-chuc-da-luu";
+        var savedGrid = document.getElementById("saved-grid");
+        var savedCountEl = document.getElementById("saved-count");
+        var clearSavedBtn = document.getElementById("btn-clear-saved");
+        var clearArmed = false, clearTimer = null;
+
+        function loadSaved() {
+          try {
+            var raw = window.localStorage.getItem(SAVED_KEY);
+            if (!raw) return [];
+            var arr = JSON.parse(raw);
+            if (!Array.isArray(arr)) return [];
+            return arr.filter(function (it) {
+              return it && typeof it.text === "string" && it.text.trim();
+            }).map(function (it) {
+              return {
+                name: (typeof it.name === "string" && it.name.trim()) ? it.name.trim() : "Vy",
+                text: it.text,
+                cat: typeof it.cat === "string" ? it.cat : "",
+                savedAt: typeof it.savedAt === "number" ? it.savedAt : Date.now()
+              };
+            });
+          } catch (e) { return []; }
+        }
+        var savedWishes = loadSaved();
+        function persistSaved() {
+          try {
+            window.localStorage.setItem(SAVED_KEY, JSON.stringify(savedWishes));
+            return true;
+          } catch (e) { return false; }
+        }
+        function pad2(n) { return (n < 10 ? "0" : "") + n; }
+        function fmtSavedTime(ts) {
+          var d = new Date(ts);
+          if (isNaN(d.getTime())) return "";
+          return pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + " · " +
+                 pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + "/" + d.getFullYear();
+        }
+        function disarmClear() {
+          clearArmed = false;
+          clearTimeout(clearTimer);
+          clearSavedBtn.textContent = "Xoá tất cả";
+          clearSavedBtn.classList.remove("armed");
+        }
+        function renderSaved() {
+          disarmClear();
+          savedCountEl.textContent = savedWishes.length ? "(" + savedWishes.length + ")" : "";
+          clearSavedBtn.hidden = savedWishes.length === 0;
+          savedGrid.innerHTML = "";
+          if (!savedWishes.length) {
+            var empty = document.createElement("div");
+            empty.className = "saved-empty";
+            var b = document.createElement("b");
+            b.textContent = "Chưa có lời chúc nào được lưu.";
+            empty.appendChild(b);
+            empty.appendChild(document.createElement("br"));
+            empty.appendChild(document.createTextNode("Chọn một lời chúc bạn thích rồi bấm “Lưu lời chúc” ở phía trên để giữ lại tại đây."));
+            savedGrid.appendChild(empty);
+            return;
+          }
+          savedWishes.forEach(function (item) {
+            var card = document.createElement("article");
+            card.className = "saved-card";
+            var meta = document.createElement("div"); meta.className = "saved-meta";
+            var who = document.createElement("span"); who.className = "saved-for";
+            who.textContent = "Dành cho " + item.name;
+            var when = document.createElement("span"); when.className = "saved-time";
+            when.textContent = fmtSavedTime(item.savedAt);
+            meta.appendChild(who); meta.appendChild(when);
+            var p = document.createElement("p"); p.className = "saved-text";
+            p.textContent = "“" + item.text + "”";
+            var actions = document.createElement("div"); actions.className = "saved-actions";
+
+            var useBtn = document.createElement("button");
+            useBtn.type = "button"; useBtn.className = "btn small"; useBtn.textContent = "Dùng lại ↑";
+            useBtn.addEventListener("click", function () {
+              currentWish = { cat: item.cat, text: item.text };
+              nameInput.value = item.name;
+              renderWish(true);
+              document.getElementById("hero").scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
+              burstAt(window.innerWidth / 2, window.innerHeight * 0.3, 1.1);
+              toast("Đã đưa lời chúc đã lưu lên phía trên.");
+            });
+            var copyBtn = document.createElement("button");
+            copyBtn.type = "button"; copyBtn.className = "btn small"; copyBtn.textContent = "Sao chép";
+            copyBtn.addEventListener("click", function () {
+              copyText("Chúc mừng năm mới 2027, " + item.name + "! " + item.text,
+                       "Đã sao chép lời chúc đã lưu — dán vào tin nhắn để gửi đi nhé!");
+            });
+            var delBtn = document.createElement("button");
+            delBtn.type = "button"; delBtn.className = "btn small danger"; delBtn.textContent = "Xoá";
+            delBtn.setAttribute("aria-label", "Xoá lời chúc dành cho " + item.name);
+            delBtn.addEventListener("click", function () {
+              var idx = savedWishes.indexOf(item);
+              if (idx === -1) return;
+              savedWishes.splice(idx, 1);
+              var ok = persistSaved();
+              renderSaved();
+              toast(ok ? "Đã xoá lời chúc khỏi danh sách đã lưu."
+                       : "Đã xoá trên trang này, nhưng trình duyệt đang chặn lưu trữ nên mở lại có thể vẫn còn.");
+            });
+
+            actions.appendChild(useBtn); actions.appendChild(copyBtn); actions.appendChild(delBtn);
+            card.appendChild(meta); card.appendChild(p); card.appendChild(actions);
+            savedGrid.appendChild(card);
+          });
+        }
+        renderSaved();
+
+        document.getElementById("btn-save-wish").addEventListener("click", function () {
+          var name = recipient();
+          var text = currentWish.text;
+          var duplicate = savedWishes.some(function (it) {
+            return it.text === text && it.name.toLowerCase() === name.toLowerCase();
+          });
+          if (duplicate) { toast("Lời chúc này đã được lưu rồi."); return; }
+          savedWishes.unshift({ name: name, text: text, cat: currentWish.cat, savedAt: Date.now() });
+          if (savedWishes.length > 100) savedWishes.length = 100;
+          if (!persistSaved()) {
+            savedWishes.shift();
+            renderSaved();
+            toast("Trình duyệt đang chặn lưu trữ nên chưa lưu được lời chúc.");
+            return;
+          }
+          renderSaved();
+          burstAt(window.innerWidth / 2, window.innerHeight * 0.3, 0.9);
+          toast("Đã lưu lời chúc dành cho " + name + " — xem ở mục “Lời chúc đã lưu” phía dưới.");
+        });
+
+        clearSavedBtn.addEventListener("click", function () {
+          if (!clearArmed) {
+            clearArmed = true;
+            clearSavedBtn.textContent = "Bấm lại để xoá tất cả";
+            clearSavedBtn.classList.add("armed");
+            clearTimeout(clearTimer);
+            clearTimer = setTimeout(disarmClear, 3500);
+            return;
+          }
+          savedWishes = [];
+          var ok = persistSaved();
+          renderSaved();
+          toast(ok ? "Đã xoá tất cả lời chúc đã lưu."
+                   : "Đã xoá trên trang này, nhưng trình duyệt đang chặn lưu trữ nên mở lại có thể vẫn còn.");
+        });
 
         /* ---------- Stars & windows ---------- */
         var starsEl = document.getElementById("stars");
@@ -922,19 +1130,8 @@
           burstAt(W * (0.25 + Math.random() * 0.5), H * 0.26, 1);
         });
         document.getElementById("btn-copy").addEventListener("click", function () {
-          var text = "Chúc mừng năm mới 2027, " + recipient() + "! " + currentWish.text;
-          function done() { toast("Đã sao chép lời chúc — dán vào tin nhắn để gửi đi nhé!"); }
-          function fallback() {
-            var ta = document.createElement("textarea");
-            ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
-            document.body.appendChild(ta); ta.select();
-            try { document.execCommand("copy"); done(); }
-            catch (e) { toast("Không sao chép được — bạn hãy bôi đen lời chúc để chép tay nhé."); }
-            document.body.removeChild(ta);
-          }
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(done, fallback);
-          } else fallback();
+          copyText("Chúc mừng năm mới 2027, " + recipient() + "! " + currentWish.text,
+                   "Đã sao chép lời chúc — dán vào tin nhắn để gửi đi nhé!");
         });
 
         /* ---------- Countdown ---------- */
