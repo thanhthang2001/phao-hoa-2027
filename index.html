@@ -199,6 +199,22 @@
         transition:opacity .25s ease, transform .25s ease; max-width:90vw; text-align:center;
       }
       .toast.show{opacity:1; transform:translate(-50%,0)}
+      .autoplay-hint{
+        position:fixed; z-index:19; left:50%;
+        bottom:calc(18px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+        transform:translate(-50%,16px); opacity:0; pointer-events:none;
+        background:rgba(10,14,40,.8); color:var(--gold); border:1px solid var(--line);
+        font-weight:700; font-size:min(14px,3.9vw); padding:9px 15px; border-radius:999px;
+        backdrop-filter:blur(10px); box-shadow:0 16px 40px rgba(0,0,0,.5);
+        transition:opacity .3s ease, transform .3s ease; max-width:94vw; text-align:center; white-space:nowrap;
+      }
+      .autoplay-hint.show{opacity:1; transform:translate(-50%,0); animation:hintpulse 1.8s ease-in-out infinite}
+      @keyframes hintpulse{
+        0%,100%{box-shadow:0 16px 40px rgba(0,0,0,.5), 0 0 0 0 rgba(255,207,92,.35)}
+        50%{box-shadow:0 16px 40px rgba(0,0,0,.5), 0 0 0 10px rgba(255,207,92,0)}
+      }
+      html[data-hatch-view="widget"] .autoplay-hint{display:none}
+      @media (prefers-reduced-motion:reduce){ .autoplay-hint.show{animation:none} }
 
       #big-count{
         position:fixed; inset:0; z-index:15; display:none; place-items:center; pointer-events:none;
@@ -357,12 +373,16 @@
             <span class="time" id="music-duration">4:35</span>
           </div>
           <!-- ===== NHAC NEN ===== File nhac: tet-binh-an.mp3 (nam cung thu muc voi file HTML nay). Muon doi bai: thay file mp3 khac va giu nguyen ten tet-binh-an.mp3, hoac sua duong dan trong the audio ben duoi. Am luong nhac: tim 0.88 | He so giam tieng phao hoa khi nhac phat: tim 0.18 ===== -->
-<audio id="song" src="tet-binh-an.mp3" preload="metadata" loop></audio>
+<audio id="song" src="tet-binh-an.mp3" preload="auto" autoplay loop></audio>
+          <p class="music-note">Nhạc sẽ tự phát khi mở trang; nếu trình duyệt chặn, chỉ cần chạm vào màn hình một lần là nhạc lên. Bài hát nằm ở file tet-binh-an.mp3 cùng thư mục với trang nên phát được cả khi không có internet, và sẽ tự lặp lại khi hết bài. Khi nhạc đang phát, tiếng pháo hoa sẽ tự nhỏ lại làm nền phía dưới.</p>
         </div>
 
         <div class="name-row">
           <label for="name-input">Gửi lời chúc tới:</label>
-          <input id="name-input" type="text" maxlength="40" placeholder="Nhập tên người nhận…" autocomplete="off" />
+          <input id="name-input" type="text" maxlength="40" placeholder="Vy" list="name-suggestions" autocomplete="off" />
+          <datalist id="name-suggestions">
+            <option value="Vy"></option>
+          </datalist>
         </div>
         <p class="hint">Chạm hoặc nhấp vào bất kỳ đâu trên bầu trời để bắn pháo hoa tại đó.</p>
       </div>
@@ -381,6 +401,7 @@
     </footer>
 
     <div id="big-count" aria-hidden="true"></div>
+    <div class="autoplay-hint" id="autoplay-hint" role="status">Chạm vào màn hình để nghe nhạc 🎶</div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
     <script>
@@ -423,7 +444,7 @@
 
         function recipient() {
           var n = nameInput.value.trim();
-          return n ? n : "bạn";
+          return n ? n : "Vy"; /* default recipient until another name is typed */
         }
         function renderWish(animate) {
           wishFor.textContent = "Lời chúc dành cho " + recipient();
@@ -722,6 +743,13 @@
         var ICON_PLAY = "M8 5.5v13l11-6.5z";
         var ICON_PAUSE = "M7 5h3.6v14H7zM13.4 5H17v14h-3.6z";
         var seeking = false;
+        var hasPlayedOnce = false;    // the song has actually started at least once
+        var userPausedMusic = false;  // user pressed pause: never auto-start again
+        var autoplayPending = !isWidget; // waiting for browser permission / first gesture
+        var autoplayTrying = false;
+        var autoplayRetried = false;
+        var gestureSeen = false;
+        var autoplayHint = document.getElementById("autoplay-hint");
 
         function fmtTime(sec) {
           if (!isFinite(sec) || sec < 0) sec = 0;
@@ -746,18 +774,31 @@
         song.addEventListener("loadedmetadata", paintSeek);
         song.addEventListener("timeupdate", paintSeek);
         song.addEventListener("play", function () {
-          var firstPlay = !musicPlaying;
+          var firstPlay = !hasPlayedOnce;
+          hasPlayedOnce = true;
+          userPausedMusic = false;
+          autoplayPending = false;
+          autoplayTrying = false;
+          hideAutoplayHint();
           musicPlaying = true;
           setMusicUI(true, true);
           if (!soundOn && !fireworksOptOut) enableFireworksSound();
+          maybeDisarmGesture();
           if (firstPlay) toast("Đang phát \u201cTết Bình An\u201d — tiếng pháo đã nhỏ lại làm nền.");
         });
         song.addEventListener("pause", function () {
           musicPlaying = false;
+          if (hasPlayedOnce) userPausedMusic = true;
+          autoplayPending = false;
+          hideAutoplayHint();
           setMusicUI(false, song.currentTime > 0);
+          maybeDisarmGesture();
         });
         song.addEventListener("error", function () {
           musicPlaying = false;
+          autoplayPending = false;
+          autoplayTrying = false;
+          hideAutoplayHint();
           setMusicUI(false, false);
           toast("Không phát được bài hát lúc này, bạn thử bấm lại nhé.");
         });
@@ -768,14 +809,85 @@
           paintSeek();
         });
         musicBtn.addEventListener("click", function () {
-          if (!song.paused) { song.pause(); return; }
+          if (!song.paused) {
+            userPausedMusic = true;
+            autoplayPending = false;
+            hideAutoplayHint();
+            song.pause();
+            return;
+          }
+          userPausedMusic = false;
           if (!soundOn && !fireworksOptOut) enableFireworksSound();
           var p = song.play();
           if (p && p.catch) p.catch(function () {
             toast("Không phát được bài hát lúc này, bạn thử bấm lại nhé.");
           });
         });
+
+        /* ---------- Autoplay ----------
+           Browsers block sound before the user interacts with the page, so:
+           try to play immediately on load; if blocked, show a small hint and
+           start on the first tap/click/keypress anywhere. Once the song has
+           played — or the user pauses it — never auto-start again. */
+        function hideAutoplayHint() { autoplayHint.classList.remove("show"); }
+        function showAutoplayHint() {
+          if (!hasPlayedOnce && !userPausedMusic && !isWidget) autoplayHint.classList.add("show");
+        }
+        function maybeDisarmGesture() {
+          var audioSettled = !soundOn || !audioCtx || audioCtx.state === "running";
+          if ((hasPlayedOnce || userPausedMusic) && audioSettled) {
+            document.removeEventListener("pointerdown", autoStartOnGesture, true);
+            document.removeEventListener("touchstart", autoStartOnGesture, true);
+            document.removeEventListener("keydown", autoStartOnGesture, true);
+          }
+        }
+        function attemptAutoplay() {
+          if (!autoplayPending || hasPlayedOnce || userPausedMusic || autoplayTrying || !song.paused) return;
+          autoplayTrying = true;
+          var p;
+          try { p = song.play(); }
+          catch (e) { autoplayTrying = false; showAutoplayHint(); return; }
+          if (p && p.then) {
+            p.then(function () { autoplayTrying = false; }, function () {
+              autoplayTrying = false;
+              if (hasPlayedOnce || userPausedMusic) return;
+              /* A tap landed while the load-time attempt was still pending:
+                 retry once now that the browser has seen an interaction. */
+              if (gestureSeen && !autoplayRetried) {
+                autoplayRetried = true;
+                attemptAutoplay();
+                return;
+              }
+              showAutoplayHint();
+            });
+          } else {
+            autoplayTrying = false;
+          }
+        }
+        function autoStartOnGesture(e) {
+          /* Music may have autoplayed while the fireworks AudioContext stayed
+             suspended (created before any gesture) — wake it on first touch. */
+          if (audioCtx && audioCtx.state === "suspended" && soundOn) {
+            var r = audioCtx.resume();
+            if (r && r.then) r.then(maybeDisarmGesture);
+          }
+          if (!autoplayPending || hasPlayedOnce || userPausedMusic) { maybeDisarmGesture(); return; }
+          if (e.type === "keydown" && (e.metaKey || e.ctrlKey || e.altKey)) return;
+          var t = e.target;
+          /* The music/sound buttons handle their own click; auto-starting on
+             pointerdown here would make that same click toggle them back off. */
+          if (t && t.closest && t.closest("#btn-music, #btn-sound")) return;
+          gestureSeen = true;
+          if (!soundOn && !fireworksOptOut) enableFireworksSound();
+          attemptAutoplay();
+        }
+        if (!isWidget) {
+          document.addEventListener("pointerdown", autoStartOnGesture, true);
+          document.addEventListener("touchstart", autoStartOnGesture, true);
+          document.addEventListener("keydown", autoStartOnGesture, true);
+        }
         paintSeek();
+        attemptAutoplay();
 
         function pop(power) {
           if (!soundOn || !audioCtx) return;
@@ -810,8 +922,7 @@
           burstAt(W * (0.25 + Math.random() * 0.5), H * 0.26, 1);
         });
         document.getElementById("btn-copy").addEventListener("click", function () {
-          var name = nameInput.value.trim();
-          var text = "Chúc mừng năm mới 2027" + (name ? ", " + name : "") + "! " + currentWish.text;
+          var text = "Chúc mừng năm mới 2027, " + recipient() + "! " + currentWish.text;
           function done() { toast("Đã sao chép lời chúc — dán vào tin nhắn để gửi đi nhé!"); }
           function fallback() {
             var ta = document.createElement("textarea");
